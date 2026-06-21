@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="376" height="92" viewBox="0 0 376 92" role="img" aria-label="南京理工大学">
+  <defs>
+    <style>
+      .brand { fill: #9b0d7f; }
+      .small { font-family: Arial, sans-serif; font-size: 8px; font-weight: 700; letter-spacing: .2px; }
+      .cn { font-family: "Microsoft YaHei", "SimHei", Arial, sans-serif; font-size: 39px; font-weight: 800; }
+      .en { font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .4px; }
+    </style>
+  </defs>
+  <g class="brand">
+    <circle cx="46" cy="46" r="42" fill="none" stroke="#9b0d7f" stroke-width="4"/>
+    <circle cx="46" cy="46" r="32" fill="none" stroke="#9b0d7f" stroke-width="2.5"/>
+    <circle cx="46" cy="46" r="19" fill="none" stroke="#9b0d7f" stroke-width="2.5"/>
+    <path d="M34 49c7-2 12-8 12-18 0 10 5 16 12 18-6 2-10 6-12 13-2-7-6-11-12-13z"/>
+    <path d="M28 68h36v5H28zM31 62h30v4H31zM37 28h18v5H37z"/>
+    <text x="21" y="18" class="small" transform="rotate(-23 21 18)">NANJING</text>
+    <text x="52" y="84" class="small" transform="rotate(17 52 84)">TECHNOLOGY</text>
+  </g>
+  <text x="112" y="48" class="brand cn">南京理工大学</text>
+  <text x="113" y="70" class="brand en">NANJING UNIVERSITY OF SCIENCE &amp; TECHNOLOGY</text>
+</svg>
