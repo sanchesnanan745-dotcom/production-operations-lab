@@ -18,8 +18,11 @@ soffice_*/
 
 outputs/course_design_report/rendered/
 outputs/course_design_report/tmp_render/
+outputs/course_design_report/render_tmp*/
+outputs/course_design_report/rendered_final_check*/
 outputs/course_design_report/*.pdf
 outputs/course_design_report/生产运作与控制教学实验平台课程设计报告.docx
+outputs/course_design_report/*备份*.docx
 报告格式参考*
 图片1.png
 ~$*
