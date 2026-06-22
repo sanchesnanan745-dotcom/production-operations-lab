@@ -20,6 +20,7 @@ def build_navigation() -> dict[str, list[object]]:
             st.Page("views/production.py", title="3 生产计划"),
             st.Page("views/material.py", title="4 物料需求"),
             st.Page("views/capacity.py", title="5 产能分析"),
+            st.Page("views/execution.py", title="生产执行与监控"),
             st.Page("views/inventory.py", title="6 库存策略"),
             st.Page("views/decision.py", title="7 综合决策"),
             st.Page("views/report.py", title="8 实验报告"),

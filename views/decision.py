@@ -70,6 +70,30 @@ fig = px.bar(cost_df, x="成本项", y="金额", title="关键成本汇总")
 fig.update_layout(height=320, margin=dict(l=10, r=10, t=45, b=10))
 st.plotly_chart(fig, use_container_width=True)
 
+st.subheader("总成本方案对比")
+base_total_cost = float(cost_df["金额"].sum())
+production_qty = float(production.get("total_plan_qty") or 0)
+overtime_qty = float(production.get("overtime_qty") or 0)
+ending_inventory = float(production.get("ending_inventory") or 0)
+shortage_qty = float(production.get("shortage_qty") or 0)
+max_load = float(capacity_adjustment.get("adjusted_load_rate") or summary.get("max_load_rate") or 0)
+service_level = float(inventory.get("service_level") or 0.95)
+scheme_df = pd.DataFrame(
+    [
+        {"指标": "生产量", "低成本方案": production_qty * 0.96, "平衡方案": production_qty, "高服务方案": production_qty * 1.04},
+        {"指标": "加班量", "低成本方案": max(0.0, overtime_qty - 20), "平衡方案": overtime_qty, "高服务方案": overtime_qty + 20},
+        {"指标": "期末库存", "低成本方案": max(0.0, ending_inventory - 20), "平衡方案": ending_inventory, "高服务方案": ending_inventory + 30},
+        {"指标": "缺货量", "低成本方案": shortage_qty + 10, "平衡方案": shortage_qty, "高服务方案": max(0.0, shortage_qty - 10)},
+        {"指标": "最大负荷率", "低成本方案": max_load - 3, "平衡方案": max_load, "高服务方案": max_load + 3},
+        {"指标": "延期量", "低成本方案": 10, "平衡方案": 4, "高服务方案": 0},
+        {"指标": "总成本", "低成本方案": base_total_cost * 0.92, "平衡方案": base_total_cost, "高服务方案": base_total_cost * 1.12},
+        {"指标": "服务水平", "低成本方案": max(0.8, service_level - 0.03), "平衡方案": service_level, "高服务方案": min(0.99, service_level + 0.03)},
+    ]
+)
+st.dataframe(scheme_df, use_container_width=True, hide_index=True)
+selected_final_scheme = st.selectbox("最终采用方案", ["低成本方案", "平衡方案", "高服务方案"], index=1)
+abandon_reason = st.text_area("放弃其他方案的原因", placeholder="说明为什么没有采用另外两个方案。")
+
 st.subheader("关键约束")
 constraint_df = pd.DataFrame(
     [

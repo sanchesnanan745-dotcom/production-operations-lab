@@ -1,12 +1,14 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from datetime import date, timedelta
 
 from src.ui.components import render_experiment_guide, render_module_footer
 from src.services.material_service import (
     MaterialService,
     calculate_material_requirement,
 )
+from src.services.purchase_service import PurchaseService
 from src.services.state_service import get_current_scenario_id, set_module_draft
 from src.ui.layout import render_module_access_guard, render_page_header
 
@@ -362,5 +364,51 @@ with tab_analysis:
         else:
             st.info("本次正式结果与上一正式版本一致，版本未重复增加。")
         st.switch_page("views/capacity.py")
+
+st.divider()
+st.subheader("正式采购计划")
+purchase_service = PurchaseService()
+saved_requirements = service.get_saved_requirements(scenario_id)
+if not saved_requirements:
+    st.info("正式提交物料需求后，可在这里根据净需求、EOQ和采购提前期生成采购计划。")
+else:
+    demand_date = st.date_input("物料需求日期", value=date.today() + timedelta(days=14))
+    purchase_rows = purchase_service.build_purchase_plan(scenario_id, demand_date=demand_date)
+    purchase_df = pd.DataFrame(purchase_rows)
+    if purchase_df.empty:
+        st.info("当前没有需要采购计划覆盖的外购物料。")
+    else:
+        st.dataframe(
+            purchase_df[
+                [
+                    "item_code",
+                    "item_name",
+                    "net_requirement",
+                    "eoq",
+                    "suggested_order_qty",
+                    "lead_time_days",
+                    "demand_date",
+                    "order_date",
+                    "expected_arrival_date",
+                    "is_timely",
+                    "purchase_status",
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+        status_counts = purchase_df["purchase_status"].value_counts().to_dict()
+        st.caption(
+            "；".join(f"{status}：{count}" for status, count in status_counts.items())
+        )
+        risky = purchase_df[purchase_df["purchase_status"].isin(["可能延误", "数量不足"])]
+        if not risky.empty:
+            st.error("存在缺料或延期风险，请优先检查下单日期、到货日期和订购量。")
+        overstock = purchase_df[purchase_df["purchase_status"] == "库存过量"]
+        if not overstock.empty:
+            st.warning("部分物料按EOQ或包装倍数订购可能造成过量库存。")
+        if st.button("保存正式采购计划", type="primary"):
+            purchase_service.save_purchase_plan(scenario_id, purchase_rows, official=True)
+            st.success("正式采购计划已保存。")
 
 render_module_footer("material", "views/production.py", "views/capacity.py")

@@ -86,6 +86,36 @@ class ReportService:
                 "SELECT module_code, status, version, warning_message FROM module_states WHERE scenario_id = ? ORDER BY id",
                 (scenario_id,),
             ).fetchall()
+            period_rows = connection.execute(
+                "SELECT * FROM production_period_plans WHERE scenario_id = ? ORDER BY production_plan_id, period_no",
+                (scenario_id,),
+            ).fetchall()
+            purchase_rows = connection.execute(
+                """
+                SELECT pp.*, i.item_code, i.item_name
+                FROM purchase_plans pp
+                JOIN items i ON i.id = pp.item_id
+                WHERE pp.scenario_id = ?
+                ORDER BY i.item_code
+                """,
+                (scenario_id,),
+            ).fetchall()
+            schedule_rows = connection.execute(
+                "SELECT * FROM schedule_results WHERE scenario_id = ? ORDER BY rule_code, batch_code, sequence",
+                (scenario_id,),
+            ).fetchall()
+            execution_rows = connection.execute(
+                "SELECT * FROM execution_results WHERE scenario_id = ? ORDER BY period_no",
+                (scenario_id,),
+            ).fetchall()
+            execution_event_rows = connection.execute(
+                "SELECT * FROM execution_events WHERE scenario_id = ? ORDER BY created_at, id",
+                (scenario_id,),
+            ).fetchall()
+            execution_adjustment_rows = connection.execute(
+                "SELECT * FROM execution_adjustments WHERE scenario_id = ? ORDER BY created_at DESC, id DESC",
+                (scenario_id,),
+            ).fetchall()
         return {
             "overview": overview,
             "decision": decision,
@@ -96,6 +126,12 @@ class ReportService:
             "inventory": [dict(row) for row in inventory_rows],
             "decision_rows": [dict(row) for row in decision_rows],
             "modules": [dict(row) for row in module_rows],
+            "period_production": [dict(row) for row in period_rows],
+            "purchase": [dict(row) for row in purchase_rows],
+            "schedule": [dict(row) for row in schedule_rows],
+            "execution": [dict(row) for row in execution_rows],
+            "execution_events": [dict(row) for row in execution_event_rows],
+            "execution_adjustments": [dict(row) for row in execution_adjustment_rows],
         }
 
     def build_report_sections(self, scenario_id: int) -> list[dict[str, Any]]:
@@ -232,10 +268,16 @@ class ReportService:
             pd.DataFrame(data["overview"]["demand"]).to_excel(writer, sheet_name="历史需求", index=False)
             pd.DataFrame(data["forecast"]).to_excel(writer, sheet_name="预测结果", index=False)
             pd.DataFrame(data["production"]).to_excel(writer, sheet_name="生产计划", index=False)
+            pd.DataFrame(data["period_production"]).to_excel(writer, sheet_name="分期生产计划", index=False)
             pd.DataFrame(data["overview"]["bom"]).to_excel(writer, sheet_name="BOM", index=False)
             pd.DataFrame(data["material"]).to_excel(writer, sheet_name="物料需求", index=False)
+            pd.DataFrame(data["purchase"]).to_excel(writer, sheet_name="正式采购计划", index=False)
             pd.DataFrame(data["capacity"]).to_excel(writer, sheet_name="产能分析", index=False)
+            pd.DataFrame(data["schedule"]).to_excel(writer, sheet_name="调度结果", index=False)
             pd.DataFrame(data["inventory"]).to_excel(writer, sheet_name="库存策略", index=False)
+            pd.DataFrame(data["execution"]).to_excel(writer, sheet_name="执行监控结果", index=False)
+            pd.DataFrame(data["execution_events"]).to_excel(writer, sheet_name="异常事件", index=False)
+            pd.DataFrame(data["execution_adjustments"]).to_excel(writer, sheet_name="调整前后对比", index=False)
             pd.DataFrame(data["decision_rows"]).to_excel(writer, sheet_name="综合决策", index=False)
         return output.getvalue()
 

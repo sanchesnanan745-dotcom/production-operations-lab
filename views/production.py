@@ -18,6 +18,12 @@ from src.services.production_service import (
     build_risk_note,
     calculate_production_plan,
 )
+from src.services.production_period_service import (
+    ProductionPeriodService,
+    generate_period_plan,
+    period_plan_to_excel,
+    recalculate_period_plan,
+)
 from src.services.state_service import get_current_scenario_id, set_module_draft
 from src.ui.layout import render_module_access_guard, render_page_header
 
@@ -356,5 +362,121 @@ if st.button("正式提交生产计划并进入物料需求", type="primary"):
     else:
         st.info("本次正式结果与上一正式版本一致，版本未重复增加。")
     st.switch_page("views/material.py")
+
+st.divider()
+st.subheader("分期生产计划")
+period_service = ProductionPeriodService()
+official_plan = service.get_selected_plan(scenario_id)
+if official_plan is None:
+    st.info("正式提交生产计划后，可在这里拆分为4周分期生产计划。")
+else:
+    saved_period_rows = period_service.get_selected_period_plan(scenario_id)
+    if (
+        "period_plan_rows" not in st.session_state
+        or st.session_state.get("period_plan_source") != int(official_plan["id"])
+    ):
+        st.session_state["period_plan_rows"] = saved_period_rows or generate_period_plan(
+            float(official_plan["adopted_forecast_value"]),
+            float(official_plan["beginning_inventory"]),
+            float(official_plan["total_plan_qty"]),
+            float(official_plan["regular_capacity"]),
+            float(official_plan["max_overtime_capacity"]),
+        )
+        st.session_state["period_plan_source"] = int(official_plan["id"])
+
+    action_cols = st.columns(5)
+    if action_cols[0].button("生成推荐计划"):
+        st.session_state["period_plan_rows"] = generate_period_plan(
+            float(official_plan["adopted_forecast_value"]),
+            float(official_plan["beginning_inventory"]),
+            float(official_plan["total_plan_qty"]),
+            float(official_plan["regular_capacity"]),
+            float(official_plan["max_overtime_capacity"]),
+        )
+    if action_cols[3].button("恢复推荐方案"):
+        st.session_state["period_plan_rows"] = generate_period_plan(
+            float(official_plan["adopted_forecast_value"]),
+            float(official_plan["beginning_inventory"]),
+            float(official_plan["total_plan_qty"]),
+            float(official_plan["regular_capacity"]),
+            float(official_plan["max_overtime_capacity"]),
+        )
+
+    period_df = pd.DataFrame(st.session_state["period_plan_rows"])
+    editable_df = st.data_editor(
+        period_df[
+            [
+                "period_no",
+                "period_label",
+                "forecast_demand",
+                "beginning_inventory",
+                "planned_qty",
+                "regular_qty",
+                "overtime_qty",
+                "ending_inventory",
+                "shortage_qty",
+                "capacity_warning",
+            ]
+        ],
+        disabled=[
+            "period_no",
+            "period_label",
+            "forecast_demand",
+            "beginning_inventory",
+            "regular_qty",
+            "overtime_qty",
+            "ending_inventory",
+            "shortage_qty",
+            "capacity_warning",
+        ],
+        hide_index=True,
+        use_container_width=True,
+        key="period_plan_editor",
+    )
+    try:
+        recalculated_rows = recalculate_period_plan(
+            editable_df.to_dict("records"),
+            float(official_plan["regular_capacity"]),
+            float(official_plan["max_overtime_capacity"]),
+        )
+        st.session_state["period_plan_rows"] = recalculated_rows
+        total_period_qty = sum(float(row["planned_qty"]) for row in recalculated_rows)
+        metric_cols = st.columns(4)
+        metric_cols[0].metric("分期总产量", f"{total_period_qty:.0f}")
+        metric_cols[1].metric("正式总产量", f"{float(official_plan['total_plan_qty']):.0f}")
+        metric_cols[2].metric(
+            "正常生产成本",
+            f"{sum(float(row['regular_qty']) for row in recalculated_rows) * float(official_plan['regular_unit_cost']):,.0f}",
+        )
+        metric_cols[3].metric(
+            "加班生产成本",
+            f"{sum(float(row['overtime_qty']) for row in recalculated_rows) * float(official_plan['overtime_unit_cost']):,.0f}",
+        )
+        if abs(total_period_qty - float(official_plan["total_plan_qty"])) > FLOAT_TOLERANCE:
+            st.error("分期计划总产量必须等于正式生产计划总产量。")
+        if any(row["capacity_warning"] for row in recalculated_rows):
+            st.warning("部分周次超过正常产能或分期加班能力，请检查加班安排。")
+    except ValueError as exc:
+        recalculated_rows = editable_df.to_dict("records")
+        st.error(str(exc))
+
+    if action_cols[1].button("保存草稿"):
+        try:
+            period_service.save_period_plan(scenario_id, recalculated_rows, official=False)
+            st.success("分期生产计划草稿已保存。")
+        except ValueError as exc:
+            st.error(str(exc))
+    if action_cols[2].button("正式采用", type="primary"):
+        try:
+            period_service.save_period_plan(scenario_id, recalculated_rows, official=True)
+            st.success("分期生产计划已正式采用。")
+        except ValueError as exc:
+            st.error(str(exc))
+    action_cols[4].download_button(
+        "导出生产计划",
+        data=period_plan_to_excel(recalculated_rows),
+        file_name="分期生产计划.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
 render_module_footer("production", "views/forecast.py", "views/material.py")

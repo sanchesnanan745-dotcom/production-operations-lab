@@ -8,6 +8,7 @@ from src.services.capacity_service import (
     apply_capacity_adjustment,
     build_default_adjustments,
 )
+from src.services.scheduling_service import SchedulingService
 from src.services.state_service import get_current_scenario_id, set_module_draft
 from src.ui.layout import render_module_access_guard, render_page_header
 
@@ -315,5 +316,66 @@ with tab_adjustment:
         else:
             st.info("本次正式结果与上一正式版本一致，版本未重复增加。")
         st.switch_page("views/inventory.py")
+
+st.divider()
+st.subheader("批次调度与甘特图")
+scheduling_service = SchedulingService()
+rule = st.selectbox("调度规则", ["FCFS", "EDD", "SPT"], help="FCFS先到先加工；EDD交货期最早优先；SPT加工时间最短优先。")
+schedule = scheduling_service.calculate_schedule(scenario_id, rule=rule)
+batch_df = pd.DataFrame(schedule["ordered_batches"])
+st.markdown("**批次计划**")
+st.dataframe(batch_df, use_container_width=True, hide_index=True)
+
+schedule_df = pd.DataFrame(schedule["schedule_rows"])
+if not schedule_df.empty:
+    display_df = schedule_df.copy()
+    display_df["start_time"] = pd.to_datetime(display_df["start_time"])
+    display_df["end_time"] = pd.to_datetime(display_df["end_time"])
+    st.markdown("**批次加工顺序**")
+    st.dataframe(
+        display_df[
+            [
+                "batch_code",
+                "operation_code",
+                "operation_name",
+                "work_center_name",
+                "start_time",
+                "end_time",
+                "duration_hours",
+                "tardiness_hours",
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+    fig = px.timeline(
+        display_df,
+        x_start="start_time",
+        x_end="end_time",
+        y="work_center_name",
+        color="batch_code",
+        hover_data=["operation_name", "duration_hours", "tardiness_hours"],
+        title=f"{rule} 调度甘特图",
+    )
+    fig.update_yaxes(autorange="reversed")
+    fig.update_layout(height=420, margin=dict(l=10, r=10, t=45, b=10))
+    st.plotly_chart(fig, use_container_width=True)
+
+metric_cols = st.columns(4)
+metric_cols[0].metric("总完工时间(小时)", f"{schedule['makespan_hours']:.2f}")
+metric_cols[1].metric("延期批次数", str(schedule["tardy_batch_count"]))
+metric_cols[2].metric("平均延期时间(小时)", f"{schedule['average_tardiness_hours']:.2f}")
+metric_cols[3].metric("规则", rule)
+if st.button("保存调度结果"):
+    scheduling_service.save_schedule(scenario_id, schedule)
+    st.success("调度结果已保存，可进入报告和Excel导出。")
+if schedule["work_center_wait_hours"]:
+    wait_df = pd.DataFrame(
+        [
+            {"工作中心": center, "等待时间(小时)": hours}
+            for center, hours in schedule["work_center_wait_hours"].items()
+        ]
+    )
+    st.dataframe(wait_df, use_container_width=True, hide_index=True)
 
 render_module_footer("capacity", "views/material.py", "views/inventory.py")

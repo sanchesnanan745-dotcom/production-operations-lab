@@ -197,6 +197,28 @@ CREATE TABLE IF NOT EXISTS production_plans (
     FOREIGN KEY (forecast_run_id) REFERENCES forecast_runs(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS production_period_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    production_plan_id INTEGER NOT NULL,
+    period_no INTEGER NOT NULL,
+    period_label TEXT NOT NULL,
+    forecast_demand REAL NOT NULL,
+    beginning_inventory REAL NOT NULL,
+    planned_qty REAL NOT NULL,
+    regular_qty REAL NOT NULL,
+    overtime_qty REAL NOT NULL,
+    ending_inventory REAL NOT NULL,
+    shortage_qty REAL NOT NULL,
+    exceeds_regular_capacity INTEGER NOT NULL DEFAULT 0,
+    is_selected INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (production_plan_id, period_no, version),
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (production_plan_id) REFERENCES production_plans(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS material_requirements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     scenario_id INTEGER NOT NULL,
@@ -216,6 +238,29 @@ CREATE TABLE IF NOT EXISTS material_requirements (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
     FOREIGN KEY (production_plan_id) REFERENCES production_plans(id) ON DELETE CASCADE,
+    FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS purchase_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    material_requirement_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL,
+    net_requirement REAL NOT NULL,
+    eoq REAL NOT NULL DEFAULT 0,
+    suggested_order_qty REAL NOT NULL,
+    lead_time_days INTEGER NOT NULL DEFAULT 0,
+    demand_date TEXT NOT NULL,
+    order_date TEXT NOT NULL,
+    expected_arrival_date TEXT NOT NULL,
+    is_timely INTEGER NOT NULL DEFAULT 0,
+    purchase_status TEXT NOT NULL,
+    supplier_name TEXT NOT NULL DEFAULT '默认供应商',
+    is_selected INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (material_requirement_id) REFERENCES material_requirements(id) ON DELETE CASCADE,
     FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE
 );
 
@@ -259,6 +304,85 @@ CREATE TABLE IF NOT EXISTS capacity_adjustments (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
     FOREIGN KEY (work_center_id) REFERENCES work_centers(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS production_batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    production_plan_id INTEGER NOT NULL,
+    batch_code TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    planned_start TEXT NOT NULL,
+    due_date TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 1,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (production_plan_id, batch_code, version),
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (production_plan_id) REFERENCES production_plans(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS schedule_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    production_plan_id INTEGER NOT NULL,
+    batch_code TEXT NOT NULL,
+    operation_code TEXT NOT NULL,
+    operation_name TEXT NOT NULL,
+    work_center_id INTEGER NOT NULL,
+    work_center_name TEXT NOT NULL,
+    rule_code TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    duration_hours REAL NOT NULL,
+    tardiness_hours REAL NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (production_plan_id) REFERENCES production_plans(id) ON DELETE CASCADE,
+    FOREIGN KEY (work_center_id) REFERENCES work_centers(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS execution_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    event_type TEXT NOT NULL,
+    target_code TEXT NOT NULL DEFAULT '',
+    parameter_json TEXT NOT NULL DEFAULT '{}',
+    impact_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS execution_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    production_plan_id INTEGER NOT NULL,
+    period_no INTEGER NOT NULL,
+    period_label TEXT NOT NULL,
+    planned_qty REAL NOT NULL,
+    actual_qty REAL NOT NULL,
+    cumulative_completed REAL NOT NULL,
+    wip_qty REAL NOT NULL,
+    delay_qty REAL NOT NULL,
+    deviation_rate REAL NOT NULL,
+    alert_message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (production_plan_id) REFERENCES production_plans(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS execution_adjustments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario_id INTEGER NOT NULL,
+    adjustment_name TEXT NOT NULL,
+    parameter_json TEXT NOT NULL DEFAULT '{}',
+    before_metrics_json TEXT NOT NULL DEFAULT '{}',
+    after_metrics_json TEXT NOT NULL DEFAULT '{}',
+    student_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (scenario_id) REFERENCES scenarios(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS inventory_strategies (
