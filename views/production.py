@@ -364,119 +364,149 @@ if st.button("正式提交生产计划并进入物料需求", type="primary"):
     st.switch_page("views/material.py")
 
 st.divider()
-st.subheader("分期生产计划")
+st.subheader("\u5206\u671f\u751f\u4ea7\u8ba1\u5212")
 period_service = ProductionPeriodService()
 official_plan = service.get_selected_plan(scenario_id)
 if official_plan is None:
-    st.info("正式提交生产计划后，可在这里拆分为4周分期生产计划。")
+    st.info("\u6b63\u5f0f\u63d0\u4ea4\u751f\u4ea7\u8ba1\u5212\u540e\uff0c\u53ef\u5728\u8fd9\u91cc\u62c6\u5206\u4e3a4\u5468\u5206\u671f\u751f\u4ea7\u8ba1\u5212\u3002")
 else:
     saved_period_rows = period_service.get_selected_period_plan(scenario_id)
+    recommended_period_rows = generate_period_plan(
+        float(official_plan["adopted_forecast_value"]),
+        float(official_plan["beginning_inventory"]),
+        float(official_plan["total_plan_qty"]),
+        float(official_plan["regular_capacity"]),
+        float(official_plan["max_overtime_capacity"]),
+    )
     if (
         "period_plan_rows" not in st.session_state
         or st.session_state.get("period_plan_source") != int(official_plan["id"])
     ):
-        st.session_state["period_plan_rows"] = saved_period_rows or generate_period_plan(
-            float(official_plan["adopted_forecast_value"]),
-            float(official_plan["beginning_inventory"]),
-            float(official_plan["total_plan_qty"]),
-            float(official_plan["regular_capacity"]),
-            float(official_plan["max_overtime_capacity"]),
-        )
+        st.session_state["period_plan_rows"] = saved_period_rows or recommended_period_rows
         st.session_state["period_plan_source"] = int(official_plan["id"])
 
     action_cols = st.columns(5)
-    if action_cols[0].button("生成推荐计划"):
-        st.session_state["period_plan_rows"] = generate_period_plan(
-            float(official_plan["adopted_forecast_value"]),
-            float(official_plan["beginning_inventory"]),
-            float(official_plan["total_plan_qty"]),
-            float(official_plan["regular_capacity"]),
-            float(official_plan["max_overtime_capacity"]),
-        )
-    if action_cols[3].button("恢复推荐方案"):
-        st.session_state["period_plan_rows"] = generate_period_plan(
-            float(official_plan["adopted_forecast_value"]),
-            float(official_plan["beginning_inventory"]),
-            float(official_plan["total_plan_qty"]),
-            float(official_plan["regular_capacity"]),
-            float(official_plan["max_overtime_capacity"]),
-        )
+    if action_cols[0].button("\u751f\u6210\u63a8\u8350\u8ba1\u5212"):
+        st.session_state["period_plan_rows"] = recommended_period_rows
+    if action_cols[3].button("\u6062\u590d\u63a8\u8350\u65b9\u6848"):
+        st.session_state["period_plan_rows"] = recommended_period_rows
 
-    period_df = pd.DataFrame(st.session_state["period_plan_rows"])
-    editable_df = st.data_editor(
-        period_df[
-            [
-                "period_no",
-                "period_label",
-                "forecast_demand",
-                "beginning_inventory",
-                "planned_qty",
-                "regular_qty",
-                "overtime_qty",
-                "ending_inventory",
-                "shortage_qty",
-                "capacity_warning",
-            ]
-        ],
+    col_period_no = "\u5468\u6b21"
+    col_period_label = "\u5468\u671f"
+    col_forecast = "\u9884\u6d4b\u9700\u6c42"
+    col_beginning = "\u671f\u521d\u5e93\u5b58"
+    col_planned = "\u8ba1\u5212\u751f\u4ea7\u91cf"
+    col_regular = "\u6b63\u5e38\u751f\u4ea7\u91cf"
+    col_overtime = "\u52a0\u73ed\u751f\u4ea7\u91cf"
+    col_ending = "\u671f\u672b\u5e93\u5b58"
+    col_shortage = "\u7f3a\u8d27\u91cf"
+    col_warning = "\u4ea7\u80fd\u63d0\u793a"
+
+    display_rows = [
+        {
+            col_period_no: row["period_no"],
+            col_period_label: row["period_label"],
+            col_forecast: round(float(row["forecast_demand"]), 2),
+            col_beginning: round(float(row["beginning_inventory"]), 2),
+            col_planned: float(row["planned_qty"]),
+            col_regular: round(float(row["regular_qty"]), 2),
+            col_overtime: round(float(row["overtime_qty"]), 2),
+            col_ending: round(float(row["ending_inventory"]), 2),
+            col_shortage: round(float(row["shortage_qty"]), 2),
+            col_warning: row.get("capacity_warning", ""),
+        }
+        for row in st.session_state["period_plan_rows"]
+    ]
+
+    edited_df = st.data_editor(
+        pd.DataFrame(display_rows),
         disabled=[
-            "period_no",
-            "period_label",
-            "forecast_demand",
-            "beginning_inventory",
-            "regular_qty",
-            "overtime_qty",
-            "ending_inventory",
-            "shortage_qty",
-            "capacity_warning",
+            col_period_no,
+            col_period_label,
+            col_forecast,
+            col_beginning,
+            col_regular,
+            col_overtime,
+            col_ending,
+            col_shortage,
+            col_warning,
         ],
+        column_config={
+            col_period_no: st.column_config.NumberColumn(col_period_no, width="small"),
+            col_period_label: st.column_config.TextColumn(col_period_label),
+            col_forecast: st.column_config.NumberColumn(col_forecast, format="%.2f"),
+            col_beginning: st.column_config.NumberColumn(col_beginning, format="%.2f"),
+            col_planned: st.column_config.NumberColumn(
+                "\u8ba1\u5212\u751f\u4ea7\u91cf\uff08\u53ef\u7f16\u8f91\uff09",
+                min_value=0.0,
+                step=1.0,
+                format="%.0f",
+                help="\u53ea\u9700\u8981\u4fee\u6539\u8fd9\u4e00\u5217\uff0c\u5176\u4ed6\u5217\u4f1a\u81ea\u52a8\u91cd\u7b97\u3002",
+            ),
+            col_regular: st.column_config.NumberColumn(col_regular, format="%.2f"),
+            col_overtime: st.column_config.NumberColumn(col_overtime, format="%.2f"),
+            col_ending: st.column_config.NumberColumn(col_ending, format="%.2f"),
+            col_shortage: st.column_config.NumberColumn(col_shortage, format="%.2f"),
+            col_warning: st.column_config.TextColumn(col_warning),
+        },
         hide_index=True,
         use_container_width=True,
-        key="period_plan_editor",
+        key=f"period_plan_editor_{official_plan['id']}",
     )
+
+    raw_rows = [
+        {
+            "period_no": int(row[col_period_no]),
+            "period_label": row[col_period_label],
+            "forecast_demand": float(row[col_forecast]),
+            "beginning_inventory": float(row[col_beginning]),
+            "planned_qty": float(row[col_planned]),
+        }
+        for row in edited_df.to_dict("records")
+    ]
     try:
         recalculated_rows = recalculate_period_plan(
-            editable_df.to_dict("records"),
+            raw_rows,
             float(official_plan["regular_capacity"]),
             float(official_plan["max_overtime_capacity"]),
         )
         st.session_state["period_plan_rows"] = recalculated_rows
         total_period_qty = sum(float(row["planned_qty"]) for row in recalculated_rows)
         metric_cols = st.columns(4)
-        metric_cols[0].metric("分期总产量", f"{total_period_qty:.0f}")
-        metric_cols[1].metric("正式总产量", f"{float(official_plan['total_plan_qty']):.0f}")
+        metric_cols[0].metric("\u5206\u671f\u603b\u4ea7\u91cf", f"{total_period_qty:.0f}")
+        metric_cols[1].metric("\u6b63\u5f0f\u603b\u4ea7\u91cf", f"{float(official_plan['total_plan_qty']):.0f}")
         metric_cols[2].metric(
-            "正常生产成本",
+            "\u6b63\u5e38\u751f\u4ea7\u6210\u672c",
             f"{sum(float(row['regular_qty']) for row in recalculated_rows) * float(official_plan['regular_unit_cost']):,.0f}",
         )
         metric_cols[3].metric(
-            "加班生产成本",
+            "\u52a0\u73ed\u751f\u4ea7\u6210\u672c",
             f"{sum(float(row['overtime_qty']) for row in recalculated_rows) * float(official_plan['overtime_unit_cost']):,.0f}",
         )
         if abs(total_period_qty - float(official_plan["total_plan_qty"])) > FLOAT_TOLERANCE:
-            st.error("分期计划总产量必须等于正式生产计划总产量。")
+            st.error("\u5206\u671f\u8ba1\u5212\u603b\u4ea7\u91cf\u5fc5\u987b\u7b49\u4e8e\u6b63\u5f0f\u751f\u4ea7\u8ba1\u5212\u603b\u4ea7\u91cf\u3002")
         if any(row["capacity_warning"] for row in recalculated_rows):
-            st.warning("部分周次超过正常产能或分期加班能力，请检查加班安排。")
+            st.warning("\u90e8\u5206\u5468\u6b21\u8d85\u8fc7\u6b63\u5e38\u4ea7\u80fd\u6216\u5206\u671f\u52a0\u73ed\u80fd\u529b\uff0c\u8bf7\u68c0\u67e5\u52a0\u73ed\u5b89\u6392\u3002")
     except ValueError as exc:
-        recalculated_rows = editable_df.to_dict("records")
+        recalculated_rows = raw_rows
         st.error(str(exc))
 
-    if action_cols[1].button("保存草稿"):
+    if action_cols[1].button("\u4fdd\u5b58\u8349\u7a3f"):
         try:
             period_service.save_period_plan(scenario_id, recalculated_rows, official=False)
-            st.success("分期生产计划草稿已保存。")
+            st.success("\u5206\u671f\u751f\u4ea7\u8ba1\u5212\u8349\u7a3f\u5df2\u4fdd\u5b58\u3002")
         except ValueError as exc:
             st.error(str(exc))
-    if action_cols[2].button("正式采用", type="primary"):
+    if action_cols[2].button("\u6b63\u5f0f\u91c7\u7528", type="primary"):
         try:
             period_service.save_period_plan(scenario_id, recalculated_rows, official=True)
-            st.success("分期生产计划已正式采用。")
+            st.success("\u5206\u671f\u751f\u4ea7\u8ba1\u5212\u5df2\u6b63\u5f0f\u91c7\u7528\u3002")
         except ValueError as exc:
             st.error(str(exc))
     action_cols[4].download_button(
-        "导出生产计划",
+        "\u5bfc\u51fa\u751f\u4ea7\u8ba1\u5212",
         data=period_plan_to_excel(recalculated_rows),
-        file_name="分期生产计划.xlsx",
+        file_name="\u5206\u671f\u751f\u4ea7\u8ba1\u5212.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-
 render_module_footer("production", "views/forecast.py", "views/material.py")
