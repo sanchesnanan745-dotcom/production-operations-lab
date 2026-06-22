@@ -2,41 +2,92 @@
 setlocal
 
 cd /d "%~dp0"
+title Production Operations Lab
 
-if not exist ".venv\Scripts\activate.bat" (
-    echo [ERROR] 未找到 .venv 虚拟环境。
-    echo 请先运行:
-    echo   py -3.11 -m venv .venv
-    echo   .venv\Scripts\activate
-    echo   python -m pip install -r requirements.txt
+echo ============================================================
+echo  Production Operations Lab
+echo ============================================================
+echo.
+
+set "PYTHON_CMD="
+set "APP_PY="
+set "CODEX_PY=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -m streamlit --version >nul 2>nul
+    if not errorlevel 1 set "APP_PY=.venv\Scripts\python.exe"
+)
+
+if "%APP_PY%"=="" (
+    if exist "%CODEX_PY%" (
+        "%CODEX_PY%" -m streamlit --version >nul 2>nul
+        if not errorlevel 1 set "APP_PY=%CODEX_PY%"
+    )
+)
+
+if not "%APP_PY%"=="" goto dependencies_ready
+
+where py >nul 2>nul
+if not errorlevel 1 (
+    py -3.11 --version >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD=py -3.11"
+)
+
+if "%PYTHON_CMD%"=="" (
+    where python >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD=python"
+)
+
+if "%PYTHON_CMD%"=="" (
+    echo [ERROR] Python was not found.
+    echo Please install Python 3.11 or newer, then run this file again.
+    echo Download: https://www.python.org/downloads/
+    echo.
     pause
     exit /b 1
 )
 
-call ".venv\Scripts\activate.bat"
+echo [FIRST RUN] Creating local virtual environment: .venv
+%PYTHON_CMD% -m venv .venv
 if errorlevel 1 (
-    echo [ERROR] 虚拟环境激活失败。
+    echo [ERROR] Failed to create virtual environment.
     pause
     exit /b 1
 )
 
-python -m streamlit --version >nul 2>nul
+set "VENV_PY=.venv\Scripts\python.exe"
+echo [CHECK] Checking dependencies...
+echo [FIRST RUN] Installing dependencies. This may take a few minutes.
+"%VENV_PY%" -m pip install --upgrade pip
+"%VENV_PY%" -m pip install -r requirements.txt
 if errorlevel 1 (
-    echo [ERROR] 当前虚拟环境中未安装 Streamlit。
-    echo 请运行:
-    echo   python -m pip install -r requirements.txt
+    echo [ERROR] Failed to install dependencies.
+    echo Please check your network connection and Python installation.
     pause
     exit /b 1
 )
+set "APP_PY=%VENV_PY%"
 
-echo 正在启动《生产运作与控制教学实验平台》...
-echo 浏览器地址: http://localhost:8501
-python -m streamlit run app.py
+:dependencies_ready
+echo [CHECK] Using Python:
+echo %APP_PY%
 
-if errorlevel 1 (
-    echo [ERROR] Streamlit 启动失败，请检查上方错误信息。
-    pause
-    exit /b 1
+if "%~1"=="--check" (
+    echo [OK] Launcher check passed.
+    exit /b 0
 )
 
+echo.
+echo [START] Opening the local web app...
+echo URL: http://localhost:8501
+echo.
+echo Keep this window open while using the app.
+echo To stop the app, press Ctrl+C in this window, then type Y.
+echo.
+
+"%VENV_PY%" -m streamlit run app.py --server.address localhost --server.port 8501 --server.headless false
+
+echo.
+echo [INFO] App stopped.
+pause
 endlocal
