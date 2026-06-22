@@ -6,6 +6,7 @@ __pycache__/
 data/*.db
 data/*.sqlite
 data/*.sqlite3
+data/teacher_route_validation_result.json
 
 pip-build-tracker-*/
 pip-ephem-wheel-cache-*/

@@ -85,7 +85,9 @@ echo Keep this window open while using the app.
 echo To stop the app, press Ctrl+C in this window, then type Y.
 echo.
 
-"%VENV_PY%" -m streamlit run app.py --server.address localhost --server.port 8501 --server.headless false
+start "" /min powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Sleep -Seconds 3; Start-Process 'http://localhost:8501'"
+
+"%APP_PY%" -m streamlit run app.py --server.address localhost --server.port 8501 --server.headless true
 
 echo.
 echo [INFO] App stopped.
